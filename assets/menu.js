@@ -51,18 +51,12 @@
       : `${visible} ${visible === 1 ? 'item' : 'items'} shown.`;
   }
 
-  function select(id, animate = true) {
-    const changed = category !== id;
+  function select(id) {
     category = id;
     for (const button of categories.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.id === id));
     }
     render();
-    if (animate && changed && motionAllowed.matches) {
-      const section = sections.find(item => !item.hidden);
-      section?.animate([{ opacity: .3, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }],
-        { duration: 270, easing: 'cubic-bezier(.2,.7,.3,1)' });
-    }
   }
 
   for (const [id, label, arLabel] of labels) {
@@ -70,9 +64,22 @@
     button.type = 'button';
     button.className = 'category';
     button.dataset.id = id;
-    button.dataset.ar = arLabel;
-    button.textContent = label;
-    if (id !== 'all') button.style.setProperty('--category-photo', `var(--image-${id})`);
+    if (id !== 'all') {
+      const photo = document.createElement('img');
+      photo.className = 'category-photo';
+      photo.alt = '';
+      photo.width = 192;
+      photo.height = 108;
+      photo.loading = 'lazy';
+      photo.decoding = 'async';
+      photo.fetchPriority = 'low';
+      photo.src = `assets/photos/${id}-thumb.webp`;
+      button.append(photo);
+    }
+    const categoryLabel = document.createElement('span');
+    categoryLabel.textContent = label;
+    categoryLabel.dataset.ar = arLabel;
+    button.append(categoryLabel);
     button.setAttribute('aria-pressed', String(id === category));
     button.addEventListener('click', () => {
       revealCategory(button);
@@ -107,7 +114,7 @@
   });
   document.querySelector('[data-category="combos"]').addEventListener('click', () => {
     search.value = '';
-    select('combos', false);
+    select('combos');
     const button = categories.querySelector('[data-id="combos"]');
     revealCategory(button);
   });
@@ -158,14 +165,9 @@
   languageSwitch.hidden = false;
   setLanguage(storedLanguage());
 
-  const stage = document.querySelector('#stage');
   const composition = document.querySelector('#composition');
   const rotate = document.querySelector('#rotate-platter');
-  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
   let turn = 0;
-  let bounds;
-  let frame = 0;
-  let point;
 
   function updateRotateButton() {
     rotate.hidden = !motionAllowed.matches;
@@ -178,29 +180,4 @@
   motionAllowed.addEventListener('change', updateRotateButton);
   updateRotateButton();
 
-  function resetMotion() {
-    bounds = undefined;
-    cancelAnimationFrame(frame);
-    frame = 0;
-    composition.style.removeProperty('transform');
-  }
-
-  stage.addEventListener('pointermove', event => {
-    if (!motion.matches || event.pointerType !== 'mouse') return;
-    bounds ??= stage.getBoundingClientRect();
-    point = { x: event.clientX, y: event.clientY };
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const x = (point.x - bounds.left) / bounds.width - 0.5;
-      const y = (point.y - bounds.top) / bounds.height - 0.5;
-      composition.style.transform = `translate(-50%, -50%) rotateX(${15 - y * 31}deg) rotateY(${-9 + x * 36}deg)`;
-    });
-  }, { passive: true });
-
-  stage.addEventListener('pointerleave', resetMotion);
-  stage.addEventListener('pointercancel', resetMotion);
-  motion.addEventListener('change', resetMotion);
-  window.addEventListener('resize', resetMotion, { passive: true });
-  window.addEventListener('scroll', resetMotion, { passive: true });
 })();
